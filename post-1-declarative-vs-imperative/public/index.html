@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Declarative vs imperative · WebMCP From Scratch</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="masthead">
+        <p class="series">WebMCP From Scratch · Part 1 of 3</p>
+        <h1>Declarative vs imperative</h1>
+        <p class="lede">
+          The same article search, registered two ways. The form on the left becomes
+          <code>search_articles_declarative</code> from HTML attributes. The panel on the right
+          registers <code>search_articles_imperative</code> with
+          <code>document.modelContext.registerTool()</code>.
+        </p>
+        <p id="status" class="status" role="status">Checking document.modelContext…</p>
+      </header>
+
+      <div class="columns">
+        <section class="panel panel-declarative" aria-labelledby="declarative-title">
+          <p class="kicker">HTML form</p>
+          <h2 id="declarative-title">Declarative</h2>
+          <p class="tool-line"><code>search_articles_declarative</code></p>
+
+          <form
+            id="declarative-form"
+            method="get"
+            action="#declarative-results"
+            autocomplete="off"
+            toolname="search_articles_declarative"
+            tooldescription="Search sample frontend articles by keyword and optional topic"
+            toolautosubmit
+          >
+            <div class="field">
+              <label for="declarative-query">Keyword</label>
+              <input
+                id="declarative-query"
+                name="query"
+                type="text"
+                placeholder="shadow DOM, INP, anchor"
+                toolparamdescription="Words to match in the title or summary. Leave this empty to list articles."
+              />
+            </div>
+            <div class="field">
+              <label for="declarative-topic">Topic</label>
+              <select
+                id="declarative-topic"
+                name="topic"
+                toolparamdescription="Topic to keep. All searches every topic."
+              >
+                <option value="All" selected>All</option>
+                <option value="Web Components">Web Components</option>
+                <option value="MCP">MCP</option>
+                <option value="CSS">CSS</option>
+                <option value="Performance">Performance</option>
+              </select>
+            </div>
+            <button type="submit">Search articles</button>
+          </form>
+
+          <div class="results-head">
+            <h3>Results</h3>
+            <p id="declarative-count" class="count"></p>
+          </div>
+          <ol id="declarative-results" class="results"></ol>
+        </section>
+
+        <section class="panel panel-imperative" aria-labelledby="imperative-title">
+          <p class="kicker">JavaScript tool</p>
+          <h2 id="imperative-title">Imperative</h2>
+          <p class="tool-line"><code>search_articles_imperative</code></p>
+          <p id="tool-state" class="tool-state">Checking registration…</p>
+
+          <form id="imperative-form" method="get" action="#imperative-results" autocomplete="off">
+            <div class="field">
+              <label for="imperative-query">Keyword</label>
+              <input id="imperative-query" name="query" type="text" placeholder="shadow DOM, INP, anchor" />
+            </div>
+            <div class="field">
+              <label for="imperative-topic">Topic</label>
+              <select id="imperative-topic" name="topic">
+                <option value="All" selected>All</option>
+                <option value="Web Components">Web Components</option>
+                <option value="MCP">MCP</option>
+                <option value="CSS">CSS</option>
+                <option value="Performance">Performance</option>
+              </select>
+            </div>
+            <button type="submit">Search articles</button>
+          </form>
+
+          <button id="tool-toggle" class="toggle" type="button" aria-pressed="false">
+            Unregister tool (abort signal)
+          </button>
+
+          <div class="results-head">
+            <h3>Results</h3>
+            <p id="imperative-count" class="count"></p>
+          </div>
+          <ol id="imperative-results" class="results"></ol>
+        </section>
+      </div>
+
+      <section class="log-panel" aria-labelledby="log-title">
+        <div class="log-heading">
+          <h2 id="log-title">Call log</h2>
+          <p>Form submits and agent calls land here.</p>
+        </div>
+        <p id="log-empty">No calls yet. Submit either form, or run a tool from DevTools.</p>
+        <ol id="call-log" aria-live="polite"></ol>
+      </section>
+
+      <noscript>
+        <p class="noscript">This demo filters articles in the page and needs JavaScript enabled.</p>
+      </noscript>
+    </div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
