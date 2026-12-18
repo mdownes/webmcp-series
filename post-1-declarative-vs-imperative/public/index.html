@@ -17,6 +17,8 @@
           <code>search_articles_declarative</code> from HTML attributes. The panel on the right
           registers <code>search_articles_imperative</code> with
           <code>document.modelContext.registerTool()</code>.
+          Each panel calls its own search service. The page redraws the form, the results, and the
+          call log from that service's <code>change</code> event, with or without WebMCP.
         </p>
         <p id="status" class="status" role="status">Checking document.modelContext…</p>
       </header>
