@@ -1,4 +1,5 @@
-import { articles, normalizeTopic, searchArticles, TOPICS } from "./articles.js";
+import { TOPICS } from "./articles.js";
+import { SearchService } from "./search-service.js";
 
 const modelContextReady = typeof document.modelContext?.registerTool === "function";
 
@@ -9,6 +10,9 @@ const declarativeForm = document.querySelector("#declarative-form");
 const imperativeForm = document.querySelector("#imperative-form");
 const toggleButton = document.querySelector("#tool-toggle");
 const toolState = document.querySelector("#tool-state");
+
+const declarativeSearch = new SearchService();
+const imperativeSearch = new SearchService();
 
 let controller = null;
 
@@ -35,25 +39,7 @@ const tool = {
     if (signal?.aborted) {
       throw new DOMException("The tool call was aborted.", "AbortError");
     }
-
-    const queryValue = typeof query === "string" ? query : "";
-    const topicValue = typeof topic === "string" ? topic : "All";
-    const applied = normalizeTopic(topicValue);
-
-    imperativeForm.elements.query.value = queryValue;
-    if (applied) imperativeForm.elements.topic.value = applied;
-
-    const matches = searchArticles({ query: queryValue, topic: topicValue });
-    const result = {
-      query: queryValue,
-      topic: applied ?? topicValue,
-      count: matches.length,
-      articles: matches,
-    };
-
-    renderResults("#imperative-results", "#imperative-count", matches);
-    logCall("search_articles_imperative", result);
-    return result;
+    return imperativeSearch.search({ query, topic, source: "search_articles_imperative" });
   },
 };
 
@@ -69,9 +55,7 @@ function renderStatus() {
     "document.modelContext was not detected. Enable chrome://flags/#enable-webmcp-testing, relaunch the browser, and reload.";
 }
 
-function renderResults(listSelector, countSelector, matches) {
-  const list = document.querySelector(listSelector);
-  const count = document.querySelector(countSelector);
+function renderResults(list, count, matches) {
   list.replaceChildren();
   count.textContent = matches.length === 1 ? "1 article" : `${matches.length} articles`;
 
@@ -122,34 +106,49 @@ function logCall(source, result) {
   );
 }
 
-function resultFromForm(form) {
-  const query = String(form.elements.query.value ?? "");
-  const topic = String(form.elements.topic.value ?? "All");
-  const matches = searchArticles({ query, topic });
+function syncForm(form, state) {
+  form.elements.query.value = state.query;
+  const topic = form.elements.topic;
+  if ([...topic.options].some((option) => option.value === state.topic)) {
+    topic.value = state.topic;
+  }
+}
+
+function bindPanel(service, form, list, count) {
+  const paint = (state) => {
+    syncForm(form, state);
+    renderResults(list, count, state.articles);
+  };
+
+  paint(service.state);
+  service.addEventListener("change", (event) => {
+    const state = event.detail;
+    paint(state);
+    if (state.source) logCall(state.source, state);
+  });
+}
+
+function readForm(form) {
   return {
-    query,
-    topic: normalizeTopic(topic) ?? topic,
-    count: matches.length,
-    articles: matches,
+    query: String(form.elements.query.value ?? ""),
+    topic: String(form.elements.topic.value ?? "All"),
   };
 }
 
 declarativeForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const result = resultFromForm(declarativeForm);
-  renderResults("#declarative-results", "#declarative-count", result.articles);
-  const source = event.agentInvoked
-    ? "search_articles_declarative (agent)"
-    : "search_articles_declarative";
-  logCall(source, result);
+  const result = declarativeSearch.search({
+    ...readForm(declarativeForm),
+    source: event.agentInvoked
+      ? "search_articles_declarative (agent)"
+      : "search_articles_declarative",
+  });
   if (event.agentInvoked) event.respondWith(Promise.resolve(result));
 });
 
 imperativeForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const result = resultFromForm(imperativeForm);
-  renderResults("#imperative-results", "#imperative-count", result.articles);
-  logCall("imperative form", result);
+  imperativeSearch.search({ ...readForm(imperativeForm), source: "imperative form" });
 });
 
 function setRegistered(registered) {
@@ -201,9 +200,19 @@ toggleButton.addEventListener("click", async () => {
   }
 });
 
+bindPanel(
+  declarativeSearch,
+  declarativeForm,
+  document.querySelector("#declarative-results"),
+  document.querySelector("#declarative-count"),
+);
+bindPanel(
+  imperativeSearch,
+  imperativeForm,
+  document.querySelector("#imperative-results"),
+  document.querySelector("#imperative-count"),
+);
 renderStatus();
-renderResults("#declarative-results", "#declarative-count", articles);
-renderResults("#imperative-results", "#imperative-count", articles);
 
 if (modelContextReady) {
   toggleButton.disabled = true;

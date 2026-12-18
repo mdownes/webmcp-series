@@ -7,6 +7,8 @@ One page registers the same article search twice:
 
 Aborting that signal unregisters the imperative tool. The button on the right does that, then registers it again with a new `AbortController`.
 
+Each column has its own `SearchService` (`public/search-service.js`). The service owns the query, topic, and matches, and emits a `change` event. A form submit and the imperative tool's `execute()` only call `search()` and return the result. Neither one writes the DOM. A listener updates the form fields, the results list, the count, and the call log. The page searches in any browser. WebMCP is a progressive enhancement on that service. An unknown topic returns no articles and does not throw.
+
 ## Run
 
 ```bash
