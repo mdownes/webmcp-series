@@ -1,0 +1,8 @@
+{
+  "name": "post-2-co-browsing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

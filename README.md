@@ -5,7 +5,7 @@ Hands-on demos for a three-part series on [advancedfrontends.com](https://advanc
 | Part | Folder | Status |
 | --- | --- | --- |
 | 1. Declarative vs imperative | [`post-1-declarative-vs-imperative`](post-1-declarative-vs-imperative/) | Implemented |
-| 2. Posts list | `post-2-posts-list` | Coming next |
+| 2. Co-browsing | [`post-2-co-browsing`](post-2-co-browsing/) | Implemented |
 | 3. Co-browsing cart | `post-3-cobrowsing-cart` | Coming next |
 
 Part 3 (`post-3-cobrowsing-cart`) is about co-browsing. An agent dynamically modifies a client-side cart in the open browser tab, alongside the user. There is no backend MCP server: the cart lives in the page, and the agent changes it through the same client-side service the UI uses.

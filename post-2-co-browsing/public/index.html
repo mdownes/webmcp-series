@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Co-browsing with WebMCP · WebMCP From Scratch</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="masthead">
+        <p class="series">WebMCP From Scratch · Part 2 of 3</p>
+        <h1>Co-browsing</h1>
+        <p class="lede">
+          Register a client-side tool with <code>document.modelContext.registerTool()</code> and let an AI agent call it alongside you using Chrome's on-device <code>LanguageModel</code> Prompt API.
+        </p>
+        <p id="status" class="status" role="status">Checking document.modelContext…</p>
+      </header>
+
+      <div class="main-content">
+        <!-- Agent Prompt Panel -->
+        <section class="panel panel-agent" aria-labelledby="agent-title">
+          <p class="kicker">On-Device AI Agent</p>
+          <h2 id="agent-title">Prompt the Agent</h2>
+          <p class="tool-line">Invokes <code>search_articles</code> via <code>LanguageModel</code></p>
+
+          <div class="agent-prompt-box">
+            <div class="prompt-input-row">
+              <input
+                id="agent-prompt-input"
+                type="text"
+                placeholder="search for articles with shadow dom"
+                autocomplete="off"
+              />
+              <button id="agent-prompt-submit" type="button">Ask AI</button>
+            </div>
+            <p id="agent-prompt-status" class="prompt-status">Checking LanguageModel API…</p>
+          </div>
+        </section>
+
+        <!-- Search & Tool Registration Panel -->
+        <section class="panel panel-tool" aria-labelledby="tool-title">
+          <p class="kicker">WebMCP Tool & UI</p>
+          <h2 id="tool-title">Article Search</h2>
+          <p class="tool-line"><code>search_articles</code></p>
+          <p id="tool-state" class="tool-state">Checking registration…</p>
+
+          <form id="search-form" method="get" action="#results" autocomplete="off">
+            <div class="field">
+              <label for="search-query">Keyword</label>
+              <input id="search-query" name="query" type="text" placeholder="shadow DOM, INP, anchor" />
+            </div>
+            <div class="field">
+              <label for="search-topic">Topic</label>
+              <select id="search-topic" name="topic">
+                <option value="All" selected>All</option>
+                <option value="Web Components">Web Components</option>
+                <option value="MCP">MCP</option>
+                <option value="CSS">CSS</option>
+                <option value="Performance">Performance</option>
+              </select>
+            </div>
+            <button type="submit">Search articles</button>
+          </form>
+
+          <button id="tool-toggle" class="toggle" type="button" aria-pressed="false">
+            Unregister tool (abort signal)
+          </button>
+
+          <div class="results-head">
+            <h3>Results</h3>
+            <p id="results-count" class="count"></p>
+          </div>
+          <ol id="results-list" class="results"></ol>
+        </section>
+      </div>
+
+      <section class="log-panel" aria-labelledby="log-title">
+        <div class="log-heading">
+          <h2 id="log-title">Call log</h2>
+          <p>Manual searches and agent tool calls land here.</p>
+        </div>
+        <p id="log-empty">No calls yet. Submit the form, ask the AI agent, or run the tool from DevTools.</p>
+        <ol id="call-log" aria-live="polite"></ol>
+      </section>
+
+      <noscript>
+        <p class="noscript">This demo filters articles in the page and needs JavaScript enabled.</p>
+      </noscript>
+    </div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
