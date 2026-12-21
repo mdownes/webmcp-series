@@ -1,4 +1,4 @@
-import { TOPICS } from "./articles.js";
+import { TOPICS, normalizeTopic } from "./articles.js";
 import { SearchService } from "./search-service.js";
 
 const modelContextReady = typeof document.modelContext?.registerTool === "function";
@@ -255,10 +255,11 @@ Available tool:
 
 Rules:
 1. Always respond ONLY with a raw JSON object containing "query" and "topic" keys, with no markdown formatting and no extra text.
-2. "topic" must be STRICTLY one of: "All", "Web Components", "MCP", "CSS", "Performance". Do NOT invent or guess other topics. Unless the user explicitly mentions one of those 4 topics by name, ALWAYS set "topic" to "All".
-3. "query" is the search keyword or phrase (e.g., "shadow dom", "INP", "anchor"). If the user asks to see all or list all articles, use "".
+2. "topic" must be STRICTLY one of these 5 exact values: "All", "Web Components", "MCP", "CSS", "Performance". Never use "general", "other", or invent any other category. Unless the user explicitly mentions one of the 4 specific topic names ("Web Components", "MCP", "CSS", "Performance"), ALWAYS use "All".
+3. "query" is the search keyword or phrase (e.g., "already", "shadow dom", "INP", "anchor"). If the user asks to see all or list all articles, use "".
 
 Examples:
+- "find all the articles with the word already" -> {"query": "already", "topic": "All"}
 - "search for articles with shadow dom" -> {"query": "shadow dom", "topic": "All"}
 - "find CSS articles about anchor positioning" -> {"query": "anchor positioning", "topic": "CSS"}
 - "show me web components articles" -> {"query": "", "topic": "Web Components"}
@@ -306,7 +307,7 @@ Output ONLY a JSON object:`;
     const { query, topic } = parseModelJson(response);
 
     const queryStr = typeof query === "string" ? query : "";
-    const topicStr = typeof topic === "string" ? topic : "All";
+    const topicStr = normalizeTopic(topic) ?? "All";
 
     if (!controller || controller.signal.aborted) {
       agentPromptStatus.className = "prompt-status status-error";
