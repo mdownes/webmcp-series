@@ -265,7 +265,22 @@ Examples:
 - "show all performance articles" -> {"query": "", "topic": "Performance"}
 - "list all articles" -> {"query": "", "topic": "All"}`;
 
-  aiSession = await lm.create({ systemPrompt });
+  try {
+    aiSession = await lm.create({
+      systemPrompt,
+      expectedInputLanguages: ["en"],
+      expectedOutputLanguages: ["en"],
+    });
+  } catch {
+    try {
+      aiSession = await lm.create({
+        initialPrompts: [{ role: "system", content: systemPrompt }],
+      });
+    } catch {
+      aiSession = await lm.create({ systemPrompt });
+    }
+  }
+
   return aiSession;
 }
 
