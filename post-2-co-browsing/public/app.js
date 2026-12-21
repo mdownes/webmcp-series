@@ -285,10 +285,8 @@ Examples:
 }
 
 function parseModelJson(raw) {
-  const cleaned = raw.replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
-  const match = cleaned.match(/\{[\s\S]*\}/);
-  if (!match) throw new Error(`Model response was not valid JSON: ${raw}`);
-  return JSON.parse(match[0]);
+  const match = String(raw ?? "").match(/\{[\s\S]*?\}/);
+  return match ? JSON.parse(match[0]) : { query: String(raw ?? "").trim(), topic: "All" };
 }
 
 async function handleAgentPrompt() {
@@ -301,7 +299,10 @@ async function handleAgentPrompt() {
 
   try {
     const session = await getOrCreateAiSession();
-    const response = await session.prompt(text);
+    const promptText = `Convert the following user request into JSON arguments for search_articles(query, topic).
+User request: "${text}"
+Output ONLY a JSON object:`;
+    const response = await session.prompt(promptText);
     const { query, topic } = parseModelJson(response);
 
     const queryStr = typeof query === "string" ? query : "";
