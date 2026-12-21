@@ -255,7 +255,7 @@ Available tool:
 
 Rules:
 1. Always respond ONLY with a raw JSON object containing "query" and "topic" keys, with no markdown formatting and no extra text.
-2. "topic" must be one of: "All", "Web Components", "MCP", "CSS", "Performance". If unspecified or ambiguous, use "All".
+2. "topic" must be STRICTLY one of: "All", "Web Components", "MCP", "CSS", "Performance". Do NOT invent or guess other topics. Unless the user explicitly mentions one of those 4 topics by name, ALWAYS set "topic" to "All".
 3. "query" is the search keyword or phrase (e.g., "shadow dom", "INP", "anchor"). If the user asks to see all or list all articles, use "".
 
 Examples:

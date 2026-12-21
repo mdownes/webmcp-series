@@ -64,7 +64,7 @@ export function normalizeTopic(topic) {
     return "All";
   }
   const match = TOPICS.find((item) => item.toLowerCase() === String(topic).trim().toLowerCase());
-  return match ?? null;
+  return match ?? "All";
 }
 
 export function searchArticles({ query, topic } = {}) {
