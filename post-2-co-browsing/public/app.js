@@ -2,6 +2,7 @@ import { TOPICS, normalizeTopic } from "./articles.js";
 import { SearchService } from "./search-service.js";
 
 const modelContextReady = typeof document.modelContext?.registerTool === "function";
+const canDiscoverTools = typeof document.modelContext?.getTools === "function";
 
 const status = document.querySelector("#status");
 const callLog = document.querySelector("#call-log");
@@ -18,6 +19,8 @@ const agentPromptStatus = document.querySelector("#agent-prompt-status");
 const searchService = new SearchService();
 let controller = null;
 let aiSession = null;
+let aiSessionToolsKey = "";
+let registrationReady = Promise.resolve();
 
 const tool = {
   name: "search_articles",
@@ -48,14 +51,21 @@ const tool = {
 
 function renderStatus() {
   status.classList.remove("status-ok", "status-missing");
+  if (modelContextReady && canDiscoverTools) {
+    status.classList.add("status-ok");
+    status.textContent =
+      "document.modelContext detected. The tool can register, and the in-page agent can discover it with getTools().";
+    return;
+  }
   if (modelContextReady) {
     status.classList.add("status-ok");
-    status.textContent = "document.modelContext detected. The tool can register.";
+    status.textContent =
+      "document.modelContext.registerTool is available, but getTools() is missing. The in-page agent cannot discover tools.";
     return;
   }
   status.classList.add("status-missing");
   status.textContent =
-    "document.modelContext was not detected. Enable chrome://flags/#enable-webmcp-testing, relaunch the browser, and reload.";
+    "document.modelContext was not detected. Enable chrome://flags/#enable-webmcp-testing, relaunch the browser, and reload. Manual search still works.";
 }
 
 function renderResults(list, count, matches) {
@@ -139,6 +149,18 @@ function setRegistered(registered) {
     : "Unregistered. The registration signal was aborted.";
 }
 
+function resetAiSession() {
+  if (aiSession && typeof aiSession.destroy === "function") {
+    try {
+      aiSession.destroy();
+    } catch {
+      // Ignore destroy failures from older Prompt API builds.
+    }
+  }
+  aiSession = null;
+  aiSessionToolsKey = "";
+}
+
 async function registerTool() {
   const next = new AbortController();
   try {
@@ -149,12 +171,14 @@ async function registerTool() {
   }
   controller = next;
   setRegistered(true);
+  resetAiSession();
 }
 
 function abortRegistration() {
   controller?.abort();
   controller = null;
   setRegistered(false);
+  resetAiSession();
 }
 
 toggleButton.addEventListener("click", async () => {
@@ -177,6 +201,99 @@ toggleButton.addEventListener("click", async () => {
     toggleButton.disabled = !modelContextReady;
   }
 });
+
+async function listRegisteredTools() {
+  if (!canDiscoverTools) {
+    throw new Error(
+      "document.modelContext.getTools() is needed to discover and run tools.",
+    );
+  }
+  const tools = await document.modelContext.getTools();
+  return Array.isArray(tools) ? tools : [];
+}
+
+function findRegisteredTool(tools, name) {
+  return tools.find((registeredTool) => registeredTool?.name === name) ?? null;
+}
+
+function formatInputSchema(schema) {
+  if (schema == null) return "null";
+  if (typeof schema === "string") return schema;
+  try {
+    return JSON.stringify(schema);
+  } catch {
+    return String(schema);
+  }
+}
+
+function toolsFingerprint(tools) {
+  return JSON.stringify(
+    tools.map((registeredTool) => ({
+      name: registeredTool?.name ?? "",
+      description: registeredTool?.description ?? "",
+      inputSchema: registeredTool?.inputSchema ?? null,
+    })),
+  );
+}
+
+function buildSystemPrompt(tools) {
+  const toolLines = tools.length
+    ? tools
+        .map((registeredTool) => {
+          const name = registeredTool?.name || "(unnamed)";
+          const description = registeredTool?.description || "(no description)";
+          return `- ${name}: ${description}\n  inputSchema: ${formatInputSchema(registeredTool?.inputSchema)}`;
+        })
+        .join("\n")
+    : "(none currently registered)";
+
+  const hasSearchArticles = Boolean(findRegisteredTool(tools, "search_articles"));
+  const examples = hasSearchArticles
+    ? `
+Examples:
+- "find all the articles with the word already" -> {"query": "already", "topic": "All"}
+- "search for articles with shadow dom" -> {"query": "shadow dom", "topic": "All"}
+- "find CSS articles about anchor positioning" -> {"query": "anchor positioning", "topic": "CSS"}
+- "show me web components articles" -> {"query": "", "topic": "Web Components"}
+- "show all performance articles" -> {"query": "", "topic": "Performance"}
+- "list all articles" -> {"query": "", "topic": "All"}`
+    : "";
+
+  return `You are a co-browsing assistant in a web browser tab. Your task is to extract search parameters for a registered tool from the user's natural language prompt.
+Available tools from document.modelContext.getTools():
+${toolLines}
+
+Rules:
+1. Always respond ONLY with a raw JSON object containing "query" and "topic" keys, with no markdown formatting and no extra text.
+2. "topic" must be STRICTLY one of these 5 exact values: "All", "Web Components", "MCP", "CSS", "Performance". Never use "general", "other", or invent any other category. Unless the user explicitly mentions one of the 4 specific topic names ("Web Components", "MCP", "CSS", "Performance"), ALWAYS use "All".
+3. "query" is the search keyword or phrase (e.g., "already", "shadow dom", "INP", "anchor"). If the user asks to see all or list all articles, use "".
+${examples}`;
+}
+
+async function executeRegisteredTool(registeredTool, input) {
+  if (typeof document.modelContext?.executeTool === "function") {
+    return document.modelContext.executeTool(registeredTool, input);
+  }
+  if (typeof registeredTool?.execute === "function") {
+    return registeredTool.execute(input);
+  }
+  throw new Error(
+    "Cannot execute the discovered tool: document.modelContext.executeTool() and Tool.execute() are unavailable.",
+  );
+}
+
+function reportSearchArticlesMissing(parsed) {
+  const message = "search_articles is not registered in document.modelContext.";
+  agentPromptStatus.className = "prompt-status status-error";
+  agentPromptStatus.textContent = message;
+  if (parsed) {
+    appendLog(
+      `Prompt API parsed "${parsed.text}" -> query="${parsed.query}" topic="${parsed.topic}", but ${message}`,
+    );
+    return;
+  }
+  appendLog(message);
+}
 
 // Co-browsing LanguageModel Prompt API
 function getLanguageModelApi() {
@@ -233,7 +350,14 @@ async function checkPromptApi() {
     agentPromptInput.disabled = false;
     agentPromptSubmit.disabled = false;
     agentPromptStatus.className = "prompt-status status-ok";
-    agentPromptStatus.textContent = "Chrome Prompt API ready (LanguageModel).";
+    if (!canDiscoverTools) {
+      agentPromptStatus.className = "prompt-status status-error";
+      agentPromptStatus.textContent =
+        "Chrome Prompt API ready, but document.modelContext is needed to discover and run tools.";
+      return true;
+    }
+    agentPromptStatus.textContent =
+      "Chrome Prompt API ready. The agent discovers tools with document.modelContext.getTools().";
     return true;
   } catch (error) {
     agentPromptInput.disabled = true;
@@ -244,27 +368,15 @@ async function checkPromptApi() {
   }
 }
 
-async function getOrCreateAiSession() {
-  if (aiSession) return aiSession;
+async function getOrCreateAiSession(tools) {
+  const toolsKey = toolsFingerprint(tools);
+  if (aiSession && aiSessionToolsKey === toolsKey) return aiSession;
+  resetAiSession();
+
   const lm = getLanguageModelApi();
   if (!lm) throw new Error("Chrome Prompt API (LanguageModel) is unavailable.");
 
-  const systemPrompt = `You are a co-browsing assistant in a web browser tab. Your task is to extract search parameters for the search_articles tool from the user's natural language prompt.
-Available tool:
-- search_articles(query: string, topic: "All" | "Web Components" | "MCP" | "CSS" | "Performance")
-
-Rules:
-1. Always respond ONLY with a raw JSON object containing "query" and "topic" keys, with no markdown formatting and no extra text.
-2. "topic" must be STRICTLY one of these 5 exact values: "All", "Web Components", "MCP", "CSS", "Performance". Never use "general", "other", or invent any other category. Unless the user explicitly mentions one of the 4 specific topic names ("Web Components", "MCP", "CSS", "Performance"), ALWAYS use "All".
-3. "query" is the search keyword or phrase (e.g., "already", "shadow dom", "INP", "anchor"). If the user asks to see all or list all articles, use "".
-
-Examples:
-- "find all the articles with the word already" -> {"query": "already", "topic": "All"}
-- "search for articles with shadow dom" -> {"query": "shadow dom", "topic": "All"}
-- "find CSS articles about anchor positioning" -> {"query": "anchor positioning", "topic": "CSS"}
-- "show me web components articles" -> {"query": "", "topic": "Web Components"}
-- "show all performance articles" -> {"query": "", "topic": "Performance"}
-- "list all articles" -> {"query": "", "topic": "All"}`;
+  const systemPrompt = buildSystemPrompt(tools);
 
   try {
     aiSession = await lm.create({
@@ -282,6 +394,7 @@ Examples:
     }
   }
 
+  aiSessionToolsKey = toolsKey;
   return aiSession;
 }
 
@@ -299,8 +412,26 @@ async function handleAgentPrompt() {
   agentPromptStatus.textContent = "Asking Chrome Prompt API…";
 
   try {
-    const session = await getOrCreateAiSession();
-    const promptText = `Convert the following user request into JSON arguments for search_articles(query, topic).
+    if (!canDiscoverTools) {
+      agentPromptStatus.className = "prompt-status status-error";
+      agentPromptStatus.textContent =
+        "document.modelContext is needed to discover and run tools.";
+      appendLog(
+        `Prompt skipped for "${text}": document.modelContext is needed to discover and run tools.`,
+      );
+      return;
+    }
+
+    await registrationReady;
+
+    let tools = await listRegisteredTools();
+    if (!findRegisteredTool(tools, "search_articles")) {
+      reportSearchArticlesMissing();
+      return;
+    }
+
+    const session = await getOrCreateAiSession(tools);
+    const promptText = `Convert the following user request into JSON arguments for the registered search tool.
 User request: "${text}"
 Output ONLY a JSON object:`;
     const response = await session.prompt(promptText);
@@ -309,18 +440,20 @@ Output ONLY a JSON object:`;
     const queryStr = typeof query === "string" ? query : "";
     const topicStr = normalizeTopic(topic) ?? "All";
 
-    if (!controller || controller.signal.aborted) {
-      agentPromptStatus.className = "prompt-status status-error";
-      agentPromptStatus.textContent = "Tool call aborted: search_articles is unregistered.";
-      appendLog(
-        `Prompt API parsed "${text}" -> query="${queryStr}" topic="${topicStr}", but tool is unregistered.`,
-      );
+    tools = await listRegisteredTools();
+    const registeredTool = findRegisteredTool(tools, "search_articles");
+    if (!registeredTool) {
+      reportSearchArticlesMissing({ text, query: queryStr, topic: topicStr });
       return;
     }
 
-    tool.execute({ query: queryStr, topic: topicStr }, { signal: controller.signal });
+    await executeRegisteredTool(registeredTool, { query: queryStr, topic: topicStr });
+    const via =
+      typeof document.modelContext?.executeTool === "function"
+        ? "document.modelContext.executeTool()"
+        : "Tool.execute()";
     agentPromptStatus.className = "prompt-status status-ok";
-    agentPromptStatus.textContent = `Executed search_articles({ query: "${queryStr}", topic: "${topicStr}" })`;
+    agentPromptStatus.textContent = `Executed search_articles({ query: "${queryStr}", topic: "${topicStr}" }) via ${via}`;
   } catch (error) {
     agentPromptStatus.className = "prompt-status status-error";
     agentPromptStatus.textContent = `Error: ${error.message}`;
@@ -337,6 +470,12 @@ agentPromptInput?.addEventListener("keydown", (event) => {
     handleAgentPrompt();
   }
 });
+
+if (canDiscoverTools && typeof document.modelContext.addEventListener === "function") {
+  document.modelContext.addEventListener("toolchange", () => {
+    resetAiSession();
+  });
+}
 
 // UI State Binding
 const paint = (state) => {
@@ -356,7 +495,7 @@ checkPromptApi();
 
 if (modelContextReady) {
   toggleButton.disabled = true;
-  registerTool()
+  registrationReady = registerTool()
     .catch((error) => {
       controller = null;
       setRegistered(false);

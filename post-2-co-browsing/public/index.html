@@ -10,10 +10,10 @@
   <body>
     <div class="page">
       <header class="masthead">
-        <p class="series">WebMCP From Scratch · Part 2 of 3</p>
+        <p class="series">WebMCP From Scratch · Part 2 of 2</p>
         <h1>Co-browsing</h1>
         <p class="lede">
-          Register a client-side tool with <code>document.modelContext.registerTool()</code> and let an AI agent call it alongside you using Chrome's on-device <code>LanguageModel</code> Prompt API.
+          Register a client-side tool with <code>document.modelContext.registerTool()</code> and let an in-page <code>LanguageModel</code> agent discover it with <code>getTools()</code> and run it with <code>executeTool()</code>.
         </p>
         <p id="status" class="status" role="status">Checking document.modelContext…</p>
       </header>
@@ -23,7 +23,7 @@
         <section class="panel panel-agent" aria-labelledby="agent-title">
           <p class="kicker">On-Device AI Agent</p>
           <h2 id="agent-title">Prompt the Agent</h2>
-          <p class="tool-line">Invokes <code>search_articles</code> via <code>LanguageModel</code></p>
+          <p class="tool-line">Discovers tools with <code>getTools()</code> and runs them with <code>executeTool()</code></p>
 
           <div class="agent-prompt-box">
             <div class="prompt-input-row">
